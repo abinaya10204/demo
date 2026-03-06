@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sales Record</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      font-family: 'Arial', sans-serif;
+      background-color: #f9f9f9;
+      color: #333;
+      max-width: 900px;
+      margin: auto;
+      padding: 20px;
+      border: 2px solid #444;
+      border-radius: 10px;
+      background: white;
+    }
+    h1, h3 {
+      color: #444;
+      text-align: center;
+    }
+    .welcome {
+      text-align: center;
+      font-size: 18px;
+      margin-bottom: 20px;
+      color: #666;
+    }
+    .form-group {
+      margin-bottom: 20px;
+    }
+    label {
+      font-weight: bold;
+      display: block;
+      margin-bottom: 5px;
+    }
+    input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      font-size: 16px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+      background: white;
+      border-radius: 5px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 12px;
+      text-align: left;
+    }
+    th {
+      background-color: #a6dcef;
+      color: #333;
+    }
+    .buttons {
+      text-align: center;
+      margin-top: 20px;
+    }
+    button {
+      padding: 15px 30px;
+      margin: 10px;
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-size: 18px;
+    }
+    .primary-btn { background-color: #ffc8dd; color: #333; }
+    .danger-btn { background-color: #ffadad; color: white; }
+    .secondary-btn { background-color: #bde0fe; color: #333; }
+  </style>
+</head>
+<body>
+
+<h1>Sales Record</h1>
+<p class="welcome">Hello! Welcome to our sales portal. Record your transactions with ease and generate invoices instantly.</p>
+
+<div class="form-group">
+  <label for="transactionId">Transaction ID:</label>
+  <input type="text" id="transactionId" placeholder="Enter Transaction ID">
+</div>
+<div class="form-group">
+  <label for="date">Date:</label>
+  <input type="date" id="date">
+</div>
+<div class="form-group">
+  <label for="customerId">Customer ID:</label>
+  <input type="text" id="customerId" placeholder="Enter Customer ID">
+</div>
+
+<h3>Items</h3>
+<div class="buttons">
+  <button class="primary-btn" onclick="addItem()">Add Item</button>
+</div>
+
+<table id="itemsTable">
+  <thead>
+    <tr>
+      <th>Item</th>
+      <th>Quantity</th>
+      <th>Price (₹ per unit)</th>
+      <th>Total (₹)</th>
+      <th>Remove</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+
+<h3>Total Price: ₹<span id="totalPrice">0.00</span></h3>
+
+<div class="buttons">
+  <button class="primary-btn" onclick="addTransaction()">Save Transaction</button>
+  <button class="secondary-btn" onclick="saveCSV()">Save CSV</button>
+  <button class="secondary-btn" onclick="generateBill()">Generate Bill</button>
+</div>
+
+<script>
+  let salesData = [];
+  let allSalesData = []; // Store all transactions
+
+  function addItem() {
+    const table = document.querySelector('#itemsTable tbody');
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td><input type="text" class="item-name" placeholder="Item Name" required></td>
+      <td><input type="number" min="1" value="1" oninput="calculateTotal()"></td>
+      <td><input type="number" min="0" step="0.01" value="0.00" oninput="calculateTotal()"></td>
+      <td class="total-price">₹0.00</td>
+      <td><button class="danger-btn" onclick="removeItem(this)">Remove</button></td>
+    `;
+    table.appendChild(row);
+    calculateTotal();
+  }
+
+  function removeItem(button) {
+    button.closest('tr').remove();
+    calculateTotal();
+  }
+
+  function calculateTotal() {
+    let total = 0;
+    document.querySelectorAll('#itemsTable tbody tr').forEach(row => {
+      const quantity = parseInt(row.querySelector('td:nth-child(2) input').value) || 1;
+      const price = parseFloat(row.querySelector('td:nth-child(3) input').value) || 0;
+      const totalItemPrice = quantity * price;
+      row.querySelector('.total-price').innerText = `₹${totalItemPrice.toFixed(2)}`;
+      total += totalItemPrice;
+    });
+    document.getElementById('totalPrice').innerText = total.toFixed(2);
+  }
+
+  function addTransaction() {
+    salesData = [];
+    document.querySelectorAll('#itemsTable tbody tr').forEach(row => {
+      salesData.push({
+        transactionId: document.getElementById('transactionId').value,
+        date: document.getElementById('date').value,
+        customerId: document.getElementById('customerId').value,
+        item: row.querySelector('.item-name').value,
+        quantity: row.querySelector('td:nth-child(2) input').value,
+        price: row.querySelector('td:nth-child(3) input').value
+      });
+    });
+    allSalesData = allSalesData.concat(salesData); // Add current transaction to all transactions
+    alert('Transaction saved!');
+    document.querySelector('#itemsTable tbody').innerHTML = '';
+    document.getElementById('totalPrice').innerText = '0.00';
+  }
+
+  function saveCSV() {
+    let csvContent = "Transaction ID,Date,Customer ID,Item,Quantity,Price\n";
+    allSalesData.forEach(entry => {
+      csvContent += `${entry.transactionId},${entry.date},${entry.customerId},${entry.item},${entry.quantity},${entry.price}\n`;
+    });
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'sales_records.csv';
+    a.click();
+  }
+
+  function generateBill() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    doc.text("Sales Bill", 80, 20);
+    let y = 30;
+    salesData.forEach(entry => {
+      doc.text(`${entry.item} - Qty: ${entry.quantity} - ₹${entry.price} each`, 10, y);
+      y += 10;
+    });
+    doc.text(`Total: ₹${document.getElementById('totalPrice').innerText}`, 10, y + 10);
+    doc.save("bill.pdf");
+  }
+</script>
+
+</body>
+</html>
